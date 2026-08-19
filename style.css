@@ -94,19 +94,18 @@ rote Linie
     background-color: #444a4e;
 }
 
+.notebook h2 {
+    margin-bottom: 42px;
+}
+
 .flows {
     display: flex;
     align-items: center;
-    margin-left: auto;
 
     min-height: 42px;
     gap: 12px;
 
     border-bottom: 1px solid #b9d1df;
-}
-
-.flows form {
-    margin-left: auto;
 }
 
 .flows input[type="checkbox"] {
@@ -116,10 +115,31 @@ rote Linie
     cursor: pointer;
 }
 
+.edit-form {
+    display: flex;
+    align-items: center;
+
+    flex: 1;
+}
+
+.edit-input {
+    flex: 1;
+
+    padding: 6px 8px;
+
+    border: 1px solid #ccc;
+    border-radius: 4px;
+
+    font-size: 16px;
+}
+
+.edit-button,
+.save-button,
 .delete-button {
     border: none;
     background: none;
 
+    margin-left: auto;
     padding: 5px;
 
     cursor: pointer;
@@ -127,6 +147,23 @@ rote Linie
     font-size: 18px;
 }
 
+.edit-button:hover {
+    color: #555;
+}
+
+.save-button:hover {
+    color: green;
+}
+
 .delete-button:hover {
     color: red;
+}
+
+.flow-message {
+    margin-top: 68px;
+    text-align: center;
+
+    color: #8a8d8f;
+    font-size: 14px;
+    font-style: italic;
 }
