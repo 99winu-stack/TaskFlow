@@ -108,11 +108,22 @@ rote Linie
     border-bottom: 1px solid #b9d1df;
 }
 
+.toggle-form {
+    display: flex;
+    align-items: center;
+    margin: 0;
+}
+
 .flows input[type="checkbox"] {
     width: 18px;
     height: 18px;
 
     cursor: pointer;
+}
+
+.task-text.is-done {
+    text-decoration: line-through;
+    color: #8a8d8f;
 }
 
 .edit-form {
