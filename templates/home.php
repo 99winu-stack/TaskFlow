@@ -3,7 +3,7 @@
  * View-Template für die Startseite (reine Darstellung, keine SQL-Abfragen).
  *
  * Fachbegriff: Separation of Concerns – HTML und Datenbank-Logik bleiben getrennt.
- * Alle Ausgaben laufen über `e(...)` gegen Cross-Site Scripting (XSS).
+ * Alle Ausgaben laufen über `e(...)` (XSS-Schutz) und alle Formulare tragen `csrfField()`.
  */
 ?>
 <!DOCTYPE html>
@@ -24,11 +24,23 @@
 
     <main class="container">
 
-        <h1>TaskFlow</h1>
+        <header class="top-bar">
+            <div>
+                <h1>TaskFlow</h1>
+                <p class="subtitle">Manage your tasks</p>
+            </div>
 
-        <p class="subtitle">Manage your tasks</p>
+            <div class="user-controls">
+                <span class="user-badge">Signed in as <strong><?= e($username) ?></strong></span>
+                <form action="logout.php" method="POST" class="logout-form">
+                    <?= csrfField() ?>
+                    <button type="submit" class="logout-button">Log out</button>
+                </form>
+            </div>
+        </header>
 
         <form method="POST" class="task-form">
+            <?= csrfField() ?>
             <input
                 type="text"
                 name="task"
@@ -40,7 +52,7 @@
 
         <section class="notebook">
 
-            <h2>My flows</h2>
+            <h2><?= e($context['project_title']) ?></h2>
 
             <?php foreach ($tasks as $task): ?>
                 <?php $isDone = (bool) $task['is_done']; ?>
@@ -48,6 +60,7 @@
                 <div class="flows">
 
                     <form method="POST" class="toggle-form">
+                        <?= csrfField() ?>
                         <input
                             type="hidden"
                             name="toggle_id"
@@ -64,6 +77,7 @@
                     </span>
 
                     <form method="POST" class="edit-form">
+                        <?= csrfField() ?>
                         <input
                             type="hidden"
                             name="edit_id"
@@ -79,6 +93,7 @@
                     </form>
 
                     <form method="POST">
+                        <?= csrfField() ?>
                         <input
                             type="hidden"
                             name="delete_id"

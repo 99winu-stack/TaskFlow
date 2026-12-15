@@ -3,86 +3,36 @@
 declare(strict_types=1);
 
 /**
- * Stellt temporär einen Standard-User, ein Standard-Projekt und eine erste Spalte bereit,
- * bis das Login-System (Schritt 3) eingebaut ist.
+ * Lädt das aktive Projekt und die erste Spalte des eingeloggten Users.
  *
- * Warum diese Funktion?
- * Unser neues Datenbank-Schema verknüpft jeden Task mit einem Projekt und einer Spalte.
- * Damit die App schon jetzt sofort testbar ist, legen wir bei leerer DB einmalig
- * einen lokalen Standard-Arbeitsbereich an.
+ * Schutzlogik (Autorisierung / IDOR-Schutz):
+ * Durch `WHERE p.user_id = ?` liefert die Datenbank niemals Projekte eines anderen Accounts.
  *
- * Fachbegriff: Datenbank-Transaktion (`beginTransaction` / `commit` / `rollBack`).
- * Entweder klappen alle 3 INSERTs zusammen – oder keiner (kein halber Datenzustand).
- *
- * @return array{user_id: int, project_id: int, column_id: int}
+ * @return array{project_id: int, project_title: string, column_id: int}|null
  */
-function ensureDefaultBoardContext(PDO $pdo): array
+function getUserBoardContext(PDO $pdo, int $userId): ?array
 {
-    $stmt = $pdo->query(
-        'SELECT p.user_id, p.id AS project_id, c.id AS column_id
+    $stmt = $pdo->prepare(
+        'SELECT p.id AS project_id, p.title AS project_title, c.id AS column_id
          FROM projects p
          INNER JOIN board_columns c ON c.project_id = p.id
+         WHERE p.user_id = ?
          ORDER BY p.id ASC, c.position ASC, c.id ASC
          LIMIT 1'
     );
+    $stmt->execute([$userId]);
 
-    $existing = $stmt->fetch();
+    $row = $stmt->fetch();
 
-    if ($existing !== false) {
-        return [
-            'user_id' => (int) $existing['user_id'],
-            'project_id' => (int) $existing['project_id'],
-            'column_id' => (int) $existing['column_id'],
-        ];
+    if ($row === false) {
+        return null;
     }
 
-    $pdo->beginTransaction();
-
-    try {
-        $userId = $pdo->query('SELECT id FROM users ORDER BY id ASC LIMIT 1')->fetchColumn();
-
-        if ($userId === false) {
-            $userStmt = $pdo->prepare(
-                'INSERT INTO users (username, password_hash) VALUES (?, ?)'
-            );
-            $userStmt->execute([
-                'local_user',
-                password_hash('change-me-later', PASSWORD_DEFAULT),
-            ]);
-            $userId = (int) $pdo->lastInsertId();
-        } else {
-            $userId = (int) $userId;
-        }
-
-        $projectStmt = $pdo->prepare(
-            'INSERT INTO projects (user_id, title, description) VALUES (?, ?, ?)'
-        );
-        $projectStmt->execute([
-            $userId,
-            'Mein erstes Notizbuch',
-            'Temporäres Standard-Projekt bis zur Multi-Projekt-Ansicht.',
-        ]);
-        $projectId = (int) $pdo->lastInsertId();
-
-        $columnStmt = $pdo->prepare(
-            'INSERT INTO board_columns (project_id, name, position) VALUES (?, ?, ?)'
-        );
-        $columnStmt->execute([$projectId, 'To Do', 0]);
-        $columnId = (int) $pdo->lastInsertId();
-
-        $pdo->commit();
-
-        return [
-            'user_id' => $userId,
-            'project_id' => $projectId,
-            'column_id' => $columnId,
-        ];
-    } catch (Throwable $exception) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        throw $exception;
-    }
+    return [
+        'project_id' => (int) $row['project_id'],
+        'project_title' => (string) $row['project_title'],
+        'column_id' => (int) $row['column_id'],
+    ];
 }
 
 /**
@@ -131,7 +81,8 @@ function createTask(PDO $pdo, int $projectId, int $columnId, string $title): voi
  * Ändert den Titel eines Tasks (nur wenn er auch wirklich zum Projekt gehört).
  *
  * Warum `AND project_id = ?`?
- * Erste Schutzstufe gegen IDOR (unbefugten Zugriff auf fremde Datensätze per ID).
+ * Schutz gegen IDOR (Insecure Direct Object Reference): Selbst wenn jemand eine fremde
+ * Task-ID im Formular manipuliert, greift das UPDATE nur für das eigene Projekt.
  */
 function updateTaskTitle(PDO $pdo, int $taskId, int $projectId, string $title): void
 {

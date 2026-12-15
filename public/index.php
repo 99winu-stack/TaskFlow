@@ -3,22 +3,33 @@
 declare(strict_types=1);
 
 /**
- * Öffentlicher Einstiegspunkt (Controller) für die TaskFlow-Startseite.
+ * Öffentlicher Einstiegspunkt (Controller) für das persönliche TaskFlow-Notizbuch.
  *
- * Aufgabe dieser Datei:
- * 1. Bausteine laden (`src/`)
- * 2. POST-Aktionen verarbeiten und per Redirect (PRG-Muster) antworten
- * 3. Daten für die Ansicht laden und an das HTML-Template (`templates/home.php`) übergeben
+ * Schutzlogik:
+ * 1. `requireAuth()` lässt nur eingeloggte User durch (Gäste -> `login.php`).
+ * 2. `getUserBoardContext()` lädt ausschließlich Projekte des eingeloggten Users.
+ * 3. `requireValidCsrfToken()` schützt jede schreibende POST-Aktion vor CSRF.
  */
 
 require dirname(__DIR__) . '/src/db.php';
 require dirname(__DIR__) . '/src/helpers.php';
+require dirname(__DIR__) . '/src/auth.php';
 require dirname(__DIR__) . '/src/tasks.php';
 
+$userId = requireAuth();
+$username = getCurrentUsername();
+
 $pdo = getDbConnection();
-$context = ensureDefaultBoardContext($pdo);
+$context = getUserBoardContext($pdo, $userId);
+
+if ($context === null) {
+    http_response_code(500);
+    exit('No workspace found for this account.');
+}
 
 if (isPostRequest()) {
+    requireValidCsrfToken();
+
     if (isset($_POST['toggle_id'])) {
         toggleTaskDone($pdo, (int) $_POST['toggle_id'], $context['project_id']);
         redirect('index.php');
